@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+    <title>LoveScope AI — AI 恋爱聊天分析引擎</title>
+    <style>
+        :root {
+            --bg: #08090d; --bg-card: #101118; --bg-input: #151720;
+            --bg-bubble-left: #1a1d2b; --bg-bubble-right: #1d1a2f;
+            --border: rgba(255,255,255,0.06); --border-light: rgba(255,255,255,0.08);
+            --text: #e8e8f0; --text-secondary: #9898b0; --text-muted: #545468;
+            --accent: #7c5cfc; --accent-light: #a78bfa; --pink: #ec4899;
+            --green: #10b981; --blue: #3b82f6; --orange: #f59e0b; --red: #ef4444;
+            --radius: 14px; --radius-lg: 20px;
+            --safe-bottom: env(safe-area-inset-bottom, 16px);
+            --sidebar-w: 280px; --header-h: 52px;
+            --font: 'Inter','PingFang SC','MiSans','HarmonyOS Sans','Microsoft YaHei',sans-serif;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        html,body{height:100%;overscroll-behavior:none}
+        body{
+            background:var(--bg);color:var(--text);font-family:var(--font);
+            font-size:14px;line-height:1.6;overflow:hidden;
+            -webkit-font-smoothing:antialiased;
+        }
+        ::selection{background:rgba(124,92,252,.3);color:#fff}
+        ::-webkit-scrollbar{width:3px}
+        ::-webkit-scrollbar-track{background:transparent}
+        ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.06);border-radius:3px}
+
+        /* Layout */
+        .app-layout{display:flex;height:100%}
+        .main-col{flex:1;display:flex;flex-direction:column;min-width:0}
+
+        /* Header */
+        .header{
+            height:var(--header-h);flex-shrink:0;padding:0 16px;
+            display:flex;align-items:center;gap:10px;
+            border-bottom:1px solid var(--border);
+            background:rgba(8,9,13,.9);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+            z-index:20;
+        }
+        .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#7c5cfc,#ec4899);display:flex;align-items:center;justify-content:center;font-size:15px}
+        .header h1{font-size:.92rem;font-weight:700;letter-spacing:-.3px;flex:1}
+        .header h1 span{background:linear-gradient(135deg,#e0e0f8,#a78bfa,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+        .header-btns{display:flex;align-items:center;gap:6px}
+        .h-btn{
+            padding:5px 12px;border-radius:16px;font-size:.7rem;border:1px solid var(--border-light);
+            background:rgba(255,255,255,.02);color:var(--text-secondary);
+            cursor:pointer;font-family:var(--font);transition:all .2s;white-space:nowrap;
+        }
+        .h-btn:hover{background:rgba(255,255,255,.06);color:var(--text)}
+        .h-btn.pro{background:linear-gradient(135deg,rgba(124,92,252,.2),rgba(236,72,153,.1));border-color:rgba(124,92,252,.3);color:var(--accent-light)}
+        .usage-badge{padding:4px 10px;border-radius:16px;font-size:.68rem;font-weight:500;background:rgba(255,255,255,.04);color:var(--text-secondary)}
+
+        /* Sidebar */
+        .sidebar{
+            width:var(--sidebar-w);flex-shrink:0;border-right:1px solid var(--border);
+            background:rgba(10,11,22,.6);display:flex;flex-direction:column;
+            transition:transform .25s ease;
+        }
+        .sidebar.hidden{transform:translateX(calc(-1 * var(--sidebar-w)));position:absolute;z-index:30;height:100%}
+        @media(max-width:768px){.sidebar{position:fixed;z-index:30;height:100%;transform:translateX(calc(-1 * var(--sidebar-w)))}.sidebar.open{transform:translateX(0)}}
+        .sidebar-header{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+        .sidebar-header h3{font-size:.78rem;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase}
+        .sidebar-add{
+            width:28px;height:28px;border-radius:50%;border:1px solid var(--border-light);
+            background:rgba(124,92,252,.08);color:var(--accent-light);font-size:18px;
+            cursor:pointer;display:flex;align-items:center;justify-content:center;
+        }
+        .sidebar-list{flex:1;overflow-y:auto;padding:8px}
+        .girl-item{
+            padding:10px 12px;border-radius:var(--radius);margin-bottom:6px;
+            background:rgba(255,255,255,.015);border:1px solid transparent;cursor:pointer;
+            transition:all .2s;
+        }
+        .girl-item:hover,.girl-item.active{border-color:var(--border-light);background:rgba(255,255,255,.03)}
+        .girl-item.active{border-color:rgba(124,92,252,.2);background:rgba(124,92,252,.05)}
+        .girl-item .name{font-size:.82rem;font-weight:600}
+        .girl-item .meta{font-size:.68rem;color:var(--text-muted);margin-top:2px;display:flex;align-items:center;gap:6px}
+        .girl-item .score{font-size:.73rem;padding:1px 8px;border-radius:10px;font-weight:600}
+        .girl-item .score.high{background:rgba(16,185,129,.1);color:var(--green)}
+        .girl-item .score.mid{background:rgba(59,130,246,.1);color:var(--blue)}
+        .girl-item .score.low{background:rgba(245,158,11,.1);color:var(--orange)}
+
+        /* Profile panel in sidebar */
+        .profile-panel{padding:12px 14px;border-top:1px solid var(--border);max-height:45%;overflow-y:auto;display:none}
+        .profile-panel.visible{display:block}
+        .profile-panel .field{margin-bottom:8px;font-size:.73rem}
+        .profile-panel .field .label{color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}
+        .profile-panel .field .value{color:var(--text-secondary)}
+
+        /* Chat area */
+        .chat-area{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px 12px 8px;scroll-behavior:smooth}
+        .chat-inner{max-width:740px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+
+        /* Welcome */
+        .welcome{text-align:center;padding:40px 16px 24px;animation:fadeIn .5s ease}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+        .welcome .wl-icon{width:64px;height:64px;margin:0 auto 14px;border-radius:18px;background:linear-gradient(135deg,#7c5cfc,#ec4899);display:flex;align-items:center;justify-content:center;font-size:32px;box-shadow:0 12px 40px rgba(124,92,252,.25)}
+        .welcome h2{font-size:1.2rem;font-weight:700;margin-bottom:4px}
+        .welcome p{font-size:.8rem;color:var(--text-secondary);margin-bottom:14px}
+        .quick-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+        .qa-btn{padding:8px 16px;border-radius:20px;font-size:.76rem;border:1px solid var(--border-light);background:rgba(255,255,255,.02);color:var(--text-secondary);cursor:pointer;font-family:var(--font);transition:all .2s}
+        .qa-btn:active,.qa-btn:hover{background:rgba(255,255,255,.06);border-color:rgba(124,92,252,.3);color:var(--text)}
+
+        /* Bubbles */
+        .msg-row{display:flex;flex-direction:column;animation:msgIn .3s ease}
+        @keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+        .msg-row.user{align-items:flex-end}
+        .msg-row.system{align-items:flex-start}
+        .msg-bubble{max-width:82%;padding:10px 14px;border-radius:var(--radius);font-size:.86rem;line-height:1.65;word-break:break-word}
+        .msg-row.user .msg-bubble{background:var(--bg-bubble-right);border:1px solid rgba(124,92,252,.15);border-bottom-right-radius:4px;color:var(--text)}
+        .msg-row.system .msg-bubble{background:var(--bg-bubble-left);border:1px solid var(--border-light);border-bottom-left-radius:4px;color:var(--text-secondary)}
+
+        /* Chat preview (parsed logs) */
+        .chat-preview{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;margin:4px 0}
+        .chat-preview-header{padding:8px 14px;font-size:.7rem;color:var(--text-muted);letter-spacing:1px;border-bottom:1px solid var(--border)}
+        .chat-preview .mini-msg{padding:6px 14px;border-top:1px solid rgba(255,255,255,.015)}
+        .mini-msg .sender{font-size:.68rem;color:var(--text-muted);margin-bottom:2px}
+        .mini-msg .content{font-size:.8rem;color:var(--text-secondary)}
+
+        /* AI Analysis Card */
+        .ai-card{background:var(--bg-card);border:1px solid rgba(124,92,252,.12);border-radius:var(--radius-lg);overflow:hidden;animation:msgIn .35s ease}
+        .ai-card-header{padding:10px 16px;display:flex;align-items:center;gap:8px;font-size:.75rem;font-weight:600;color:var(--accent-light);border-bottom:1px solid var(--border);background:rgba(124,92,252,.03)}
+        .ai-card-body{padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+        .ai-section{}
+        .ai-section-label{font-size:.7rem;color:var(--text-muted);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:4px;display:flex;align-items:center;gap:5px}
+        .ai-section-label .dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+        .ai-section-content{font-size:.84rem;color:var(--text-secondary);line-height:1.7}
+        .score-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:16px;font-size:.76rem;font-weight:600}
+        .score-badge.high{background:rgba(16,185,129,.08);color:var(--green)}
+        .score-badge.mid{background:rgba(59,130,246,.08);color:var(--blue)}
+        .score-badge.low{background:rgba(245,158,11,.08);color:var(--orange)}
+        .score-badge.cold{background:rgba(239,68,68,.08);color:var(--red)}
+        .progress-bar-wrap{height:4px;background:rgba(255,255,255,.04);border-radius:2px;margin-top:4px;overflow:hidden}
+        .progress-bar-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,#7c5cfc,#ec4899);transition:width .5s ease}
+        .progress-bar-fill.high{background:linear-gradient(90deg,#10b981,#34d399)}
+        .progress-bar-fill.mid{background:linear-gradient(90deg,#3b82f6,#60a5fa)}
+        .progress-bar-fill.low{background:linear-gradient(90deg,#f59e0b,#fbbf24)}
+        .reply-box{background:linear-gradient(135deg,rgba(124,92,252,.06),rgba(236,72,153,.04));border:1px solid rgba(124,92,252,.15);border-radius:12px 12px 12px 3px;padding:11px 14px;font-size:.85rem;color:var(--text);line-height:1.7}
+        .warning-tag{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:16px;font-size:.66rem;font-weight:600;background:rgba(239,68,68,.1);color:#fca5a5;margin:2px 2px}
+        .danger-banner{background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.15);border-radius:10px;padding:10px 14px;font-size:.8rem;color:#fca5a5;display:flex;align-items:flex-start;gap:8px;line-height:1.6}
+        .stage-badge{display:inline-flex;align-items:center;gap:4px;padding:4px 12px;border-radius:16px;font-size:.71rem;font-weight:600}
+        .stage-badge.crush{background:rgba(236,72,153,.1);color:#f9a8d4}
+        .stage-badge.dating{background:rgba(59,130,246,.1);color:#93c5fd}
+        .stage-badge.relationship{background:rgba(124,92,252,.1);color:#c4b5fd}
+        .stage-badge.deep{background:rgba(16,185,129,.1);color:#6ee7b7}
+        .stage-badge.caution{background:rgba(245,158,11,.1);color:#fdba74}
+        .stage-badge.danger{background:rgba(239,68,68,.1);color:#fca5a5}
+
+        /* Inline result */
+        .result-inline{font-size:.84rem;color:var(--text-secondary);line-height:1.8}
+        .result-inline strong{color:var(--text)}
+
+        /* Input bar */
+        .input-bar{flex-shrink:0;padding:10px 12px calc(10px + var(--safe-bottom));border-top:1px solid var(--border);background:rgba(8,9,13,.9);backdrop-filter:blur(20px);z-index:20}
+        .input-row-wrap{max-width:740px;margin:0 auto;display:flex;align-items:flex-end;gap:8px;background:var(--bg-input);border:1px solid var(--border);border-radius:22px;padding:6px 8px 6px 14px;transition:border-color .2s,box-shadow .3s}
+        .input-row-wrap:focus-within{border-color:rgba(124,92,252,.35);box-shadow:0 0 0 3px rgba(124,92,252,.06)}
+        .input-row-wrap textarea{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:var(--font);font-size:.86rem;line-height:1.5;resize:none;max-height:120px;padding:7px 0;min-height:24px}
+        .input-row-wrap textarea::placeholder{color:var(--text-muted)}
+        .input-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
+        .icon-btn{width:32px;height:32px;border-radius:50%;border:none;background:transparent;color:var(--text-muted);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+        .icon-btn:active,.icon-btn:hover{background:rgba(255,255,255,.06);color:var(--text)}
+        .send-btn{width:32px;height:32px;border-radius:50%;border:none;background:linear-gradient(135deg,#7c5cfc,#a78bfa);color:#fff;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 12px rgba(124,92,252,.3);transition:all .2s}
+        .send-btn:disabled{opacity:.3;box-shadow:none;cursor:default}
+        .send-btn:not(:disabled):active{transform:scale(.9)}
+
+        /* Loading row */
+        .loading-row{padding:8px 4px;display:flex;align-items:center;gap:6px}
+        .loading-dots{display:flex;gap:4px}
+        .loading-dots span{width:6px;height:6px;border-radius:50%;background:var(--accent-light);animation:dotBounce 1.2s ease infinite}
+        .loading-dots span:nth-child(2){animation-delay:.2s}
+        .loading-dots span:nth-child(3){animation-delay:.4s}
+        @keyframes dotBounce{0%,80%,100%{transform:scale(.5);opacity:.3}40%{transform:scale(1);opacity:1}}
+        .loading-text{font-size:.73rem;color:var(--text-muted)}
+
+        /* Glow loading card effect */
+        .loading-glow{position:relative}
+        .loading-glow::after{content:'';position:absolute;inset:-1px;border-radius:var(--radius);background:linear-gradient(135deg,rgba(124,92,252,.12),rgba(236,72,153,.08),rgba(124,92,252,.04));animation:glowShift 2s ease infinite;z-index:-1;pointer-events:none}
+        @keyframes glowShift{0%,100%{opacity:.4}50%{opacity:1}}
+
+        /* Thinking stages (multi-step processing animation) */
+        .thinking-stages{margin-top:6px}
+        .thinking-stage{font-size:.73rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;padding:3px 0;opacity:0;transform:translateY(4px);transition:all .35s ease}
+        .thinking-stage.visible{opacity:1;transform:translateY(0)}
+        .thinking-stage .ts-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;background:var(--text-muted)}
+        .thinking-stage.active{color:var(--text-secondary)}
+        .thinking-stage.active .ts-dot{background:var(--accent-light);box-shadow:0 0 8px var(--accent-light);animation:pulse-dot 1s ease infinite}
+        .thinking-stage.done{color:var(--green)}
+        .thinking-stage.done .ts-dot{background:var(--green)}
+        @keyframes pulse-dot{0%,100%{box-shadow:0 0 4px var(--accent-light)}50%{box-shadow:0 0 14px var(--accent-light),0 0 22px var(--accent-light)}}
+
+        /* Typing effect */
+        .typing-container{line-height:1.8}
+        .typing-text{display:inline;white-space:pre-wrap}
+        .typing-cursor{display:inline-block;width:6px;height:14px;background:var(--accent-light);margin-left:2px;animation:blink .8s infinite;vertical-align:middle;border-radius:1px}
+        @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+        /* Settings Modal */
+        .modal-overlay{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s ease}
+        .modal-overlay.open{opacity:1;pointer-events:auto}
+        .modal-box{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;width:90%;max-width:440px;max-height:85vh;overflow-y:auto;animation:modalIn .3s ease}
+        @keyframes modalIn{from{opacity:0;transform:scale(.95) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+        .modal-box h3{font-size:.95rem;font-weight:700;margin-bottom:16px}
+        .modal-box .field-group{margin-bottom:14px}
+        .modal-box .field-group label{display:block;font-size:.7rem;color:var(--text-muted);letter-spacing:.5px;margin-bottom:5px;text-transform:uppercase}
+        .modal-box .field-group input{width:100%;padding:10px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg-input);color:var(--text);font-family:var(--font);font-size:.84rem;outline:none;transition:border-color .2s}
+        .modal-box .field-group input:focus{border-color:rgba(124,92,252,.4);box-shadow:0 0 0 3px rgba(124,92,252,.06)}
+        .modal-box .field-group input::placeholder{color:var(--text-muted)}
+        .modal-box .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+        .modal-box .modal-hint{font-size:.68rem;color:var(--text-muted);margin-top:12px;line-height:1.6}
+        .modal-box .modal-hint a{color:var(--accent-light);text-decoration:none}
+        .key-status{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;font-size:.73rem;margin-bottom:14px}
+        .key-status.custom{background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.15);color:#6ee7b7}
+        .key-status.server{background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.15);color:#93c5fd}
+
+        /* Toast */
+        .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%) translateY(-20px);z-index:200;padding:10px 24px;border-radius:24px;font-size:.78rem;font-weight:500;color:#fff;pointer-events:none;opacity:0;transition:all .3s ease;backdrop-filter:blur(20px)}
+        .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+        .toast.error{background:rgba(239,68,68,.85)}
+        .toast.success{background:rgba(16,185,129,.85)}
+        .toast.info{background:rgba(59,130,246,.85)}
+
+        /* Image preview */
+        .img-preview-wrap{position:relative;display:inline-block;margin:4px 0}
+        .img-preview{border-radius:12px;max-width:200px;max-height:200px;object-fit:contain;border:1px solid var(--border);cursor:pointer}
+        .img-remove{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:var(--bg-card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:11px;cursor:pointer;color:var(--text-muted)}
+
+        /* Sidebar toggle */
+        .sidebar-toggle{display:none;position:fixed;left:8px;top:60px;z-index:35;width:32px;height:32px;border-radius:50%;background:var(--bg-card);border:1px solid var(--border);color:var(--text-muted);font-size:14px;cursor:pointer;align-items:center;justify-content:center}
+        @media(max-width:768px){.sidebar-toggle{display:flex}}
+
+        /* Mobile refinements */
+        @media(max-width:480px){
+            .header{padding:0 10px}
+            .header h1{font-size:.8rem}
+            .h-btn{padding:4px 10px;font-size:.65rem}
+            .chat-area{padding:12px 8px 6px}
+            .ai-card-body{padding:12px}
+            .welcome{padding:28px 12px 20px}
+            .welcome h2{font-size:1.05rem}
+        }
+    </style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+<button class="sidebar-toggle" onclick="toggleSidebar()" title="女生档案">👩</button>
+
+<div class="app-layout">
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h3>👩 女生档案</h3>
+            <button class="sidebar-add" onclick="addGirl()" title="新建档案">+</button>
+        </div>
+        <div class="sidebar-list" id="girlList">
+            <div style="padding:20px;text-align:center;color:var(--text-muted);font-size:.76rem;">暂无女生档案<br><button onclick="addGirl()" style="margin-top:8px;padding:6px 16px;border-radius:14px;font-size:.7rem;border:1px solid var(--border-light);background:rgba(124,92,252,.06);color:var(--accent-light);cursor:pointer;font-family:var(--font)">+ 新建</button></div>
+        </div>
+        <div class="profile-panel" id="profilePanel"></div>
+    </div>
+
+    <!-- Main -->
+    <div class="main-col">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">💜</div>
+            <h1><span>LoveScope AI</span></h1>
+            <div class="header-btns">
+                <span class="usage-badge" id="usageBadge">⏳ 加载中</span>
+                <button class="h-btn" onclick="openSettings()" title="API 设置">⚙️</button>
+                <button class="h-btn pro" onclick="goPro()" id="proBtn">⭐ Pro</button>
+                <button class="h-btn" onclick="goUserCenter()">👤 用户</button>
+            </div>
+        </div>
+
+        <!-- Chat -->
+        <div class="chat-area" id="chatArea">
+            <div class="chat-inner" id="chatInner">
+                <div class="welcome" id="welcome">
+                    <div class="wl-icon">💜</div>
+                    <h2>Hi，我是你的 AI 恋爱导师</h2>
+                    <p>粘贴聊天记录、上传截图，或直接问我情感问题</p>
+                    <div class="quick-actions">
+                        <button class="qa-btn" onclick="quickAsk('她突然不回消息了，我该怎么办？')">💔 她不回消息</button>
+                        <button class="qa-btn" onclick="quickAsk('怎么判断对方对我有没有兴趣？')">🎯 判断兴趣度</button>
+                        <button class="qa-btn" onclick="quickAsk('帮我看下这段聊天，分析一下关系')">🔍 分析聊天</button>
+                        <button class="qa-btn" onclick="quickAsk('教我怎么和女生开启话题')">💬 开启话题</button>
+                        <button class="qa-btn" onclick="pasteDemo()">📋 加载示例</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input -->
+        <div class="input-bar">
+            <div class="input-row-wrap" id="inputWrap">
+                <textarea id="textInput" rows="1" placeholder="粘贴聊天记录 / 上传截图 / 随意提问..." oninput="autoResize(this)" onkeydown="handleKey(event)"></textarea>
+                <div class="input-actions">
+                    <input type="file" accept="image/*" id="imageInput" style="display:none" onchange="handleImage(event)">
+                    <button class="icon-btn" onclick="document.getElementById('imageInput').click()" title="上传截图">🖼️</button>
+                    <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>➤</button>
+                </div>
+            </div>
+            <div id="imagePreviewArea" style="display:none;max-width:740px;margin:6px auto 0;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModal">
+    <div class="modal-box">
+        <h3>⚙️ API 设置</h3>
+        <div class="key-status" id="keyStatus">
+            🔄 检测中...
+        </div>
+        <div class="field-group">
+            <label>DeepSeek API Key</label>
+            <input id="settingsApiKey" type="password" placeholder="sk-xxxxxxxxxxxxxxxx" autocomplete="off">
+        </div>
+        <div class="field-group">
+            <label>API Base URL（可选，默认官方地址）</label>
+            <input id="settingsApiBase" placeholder="https://api.deepseek.com/v1">
+        </div>
+        <div class="field-group">
+            <label>模型（可选）</label>
+            <input id="settingsModel" placeholder="deepseek-chat">
+        </div>
+        <div class="modal-hint">
+            💡 输入你自己的 <a href="https://platform.deepseek.com/api_keys" target="_blank">DeepSeek API Key</a>。
+            不填则使用服务器默认 Key。你的 Key 仅保存在本地浏览器中。
+        </div>
+        <div class="modal-actions">
+            <button class="h-btn" onclick="closeSettings()">取消</button>
+            <button class="h-btn" onclick="validateApiKey()" style="border-color:rgba(59,130,246,.3);color:#93c5fd" id="validateKeyBtn">🔍 验证 Key</button>
+            <button class="h-btn" onclick="saveSettings()" style="background:rgba(124,92,252,.1);border-color:rgba(124,92,252,.3);color:var(--accent-light)" id="saveSettingsBtn">✅ 保存</button>
+        </div>
+        <button class="h-btn" onclick="clearApiKey()" style="margin-top:10px;width:100%;text-align:center;border-color:rgba(239,68,68,.2);color:#fca5a5" id="clearKeyBtn">🗑 清除自定义 Key，使用服务器默认</button>
+    </div>
+</div>
+
+<!-- Add Girl Modal -->
+<div id="girlModal" style="display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.6);align-items:center;justify-content:center">
+    <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;width:90%;max-width:380px">
+        <h3 style="margin-bottom:16px;font-size:.95rem">新建女生档案</h3>
+        <div style="margin-bottom:12px"><label style="font-size:.7rem;color:var(--text-muted)">名字</label><input id="newGirlName" style="width:100%;padding:10px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg-input);color:var(--text);font-family:var(--font);font-size:.86rem;outline:none;margin-top:4px" placeholder="如：小红"></div>
+        <div style="margin-bottom:12px"><label style="font-size:.7rem;color:var(--text-muted)">年龄（可选）</label><input id="newGirlAge" type="number" style="width:100%;padding:10px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--bg-input);color:var(--text);font-family:var(--font);font-size:.86rem;outline:none;margin-top:4px" placeholder="如：24"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+            <button onclick="closeGirlModal()" style="padding:8px 20px;border-radius:16px;border:1px solid var(--border);background:none;color:var(--text-muted);cursor:pointer;font-family:var(--font)">取消</button>
+            <button onclick="saveGirl()" style="padding:8px 20px;border-radius:16px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-family:var(--font)">创建</button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="/js/lovescope.js"></script>
+<script>
+// ============ State ============
+let pendingImage = null;
+let currentGirlId = null;
+let currentGirlData = null;
+let girls = [];
+let typingTimers = []; // Track typing timers for cleanup
+
+// ============ DOM refs ============
+const chatInner = document.getElementById('chatInner');
+const textInput = document.getElementById('textInput');
+const sendBtn = document.getElementById('sendBtn');
+const chatArea = document.getElementById('chatArea');
+const welcome = document.getElementById('welcome');
+
+textInput.addEventListener('input', () => {
+    sendBtn.disabled = !textInput.value.trim() && !pendingImage;
+});
+
+// ============ Init ============
+async function init() {
+    await LoveScope.restoreSession();
+    if (!LoveScope.isLoggedIn()) { LoveScope.goToAuth(); return; }
+    loadUsage();
+    loadGirls();
+}
+init();
+
+// ============ Usage ============
+async function loadUsage() {
+    try {
+        const d = await LoveScope.api.get('/api/usage');
+        const badge = document.getElementById('usageBadge');
+        if (d.is_pro) {
+            badge.textContent = '⚡ 无限次数 (Pro)';
+            badge.style.color = 'var(--accent-light)';
+            document.getElementById('proBtn').style.display = 'none';
+        } else {
+            badge.textContent = `💬 ${d.remaining}/${d.daily_limit}`;
+        }
+    } catch { document.getElementById('usageBadge').textContent = '...'; }
+}
+
+// ============ Sidebar ============
+function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+}
+async function loadGirls() {
+    try {
+        const data = await LoveScope.api.get('/api/girls');
+        girls = data.girls || [];
+        renderGirlList();
+    } catch { girls = []; }
+}
+function renderGirlList() {
+    const list = document.getElementById('girlList');
+    if (!girls.length) {
+        list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:.76rem;">暂无女生档案<br><button onclick="addGirl()" style="margin-top:8px;padding:6px 16px;border-radius:14px;font-size:.7rem;border:1px solid var(--border-light);background:rgba(124,92,252,.06);color:var(--accent-light);cursor:pointer;font-family:var(--font)">+ 新建</button></div>';
+        return;
+    }
+    list.innerHTML = girls.map(g => {
+        const scoreClass = g.attraction_level >= 70 ? 'high' : g.attraction_level >= 40 ? 'mid' : 'low';
+        const stageNames = { crush: '💘 暧昧期', dating: '💛 约会期', relationship: '💑 恋爱中', deep: '💞 深度亲密', caution: '⚠️ 需关注', danger: '🚨 危险', unknown: '❓ 未知' };
+        const activeClass = currentGirlId === g.id ? ' active' : '';
+        return `<div class="girl-item${activeClass}" onclick="selectGirl('${g.id}')">
+            <div class="name">${escHtml(g.name)}</div>
+            <div class="meta">
+                <span class="score ${scoreClass}">💛 ${g.attraction_level||50}</span>
+                <span>${stageNames[g.relationship_stage] || g.relationship_stage || '❓'}</span>
+            </div>
+        </div>`;
+    }).join('');
+}
+function addGirl() {
+    document.getElementById('newGirlName').value = '';
+    document.getElementById('newGirlAge').value = '';
+    document.getElementById('girlModal').style.display = 'flex';
+}
+function closeGirlModal() { document.getElementById('girlModal').style.display = 'none'; }
+async function saveGirl() {
+    const name = document.getElementById('newGirlName').value.trim();
+    const age = document.getElementById('newGirlAge').value;
+    if (!name) return toast('请输入名字', 'error');
+    try {
+        await LoveScope.api.post('/api/girls', { name, age: age ? parseInt(age) : null });
+        closeGirlModal();
+        toast('档案已创建', 'success');
+        loadGirls();
+    } catch (e) { toast(e.data?.error || e.message, 'error'); }
+}
+async function selectGirl(id) {
+    currentGirlId = id;
+    try {
+        const data = await LoveScope.api.get('/api/girls/' + id);
+        currentGirlData = data;
+        renderGirlList();
+        renderProfile(data);
+        document.getElementById('profilePanel').classList.add('visible');
+        if (window.innerWidth <= 768) document.getElementById('sidebar').classList.remove('open');
+    } catch { toast('加载档案失败', 'error'); }
+}
+function renderProfile(data) {
+    const g = data.girl || data;
+    const profiles = data.profiles || [];
+    const panel = document.getElementById('profilePanel');
+    const stageNames = { crush: '💘 暧昧期', dating: '💛 约会期', relationship: '💑 恋爱中', deep: '💞 深度亲密', caution: '⚠️ 需关注', danger: '🚨 危险', unknown: '❓ 未知' };
+    const lvl = g.attraction_level || 50;
+    const lvlClass = lvl >= 70 ? 'high' : lvl >= 40 ? 'mid' : 'low';
+    const stageEmoji = { crush: '💘', dating: '💛', relationship: '💑', deep: '💞', caution: '⚠️', danger: '🚨', unknown: '❓' };
+    const stage = g.relationship_stage || 'unknown';
+    
+    // Build history timeline from profiles
+    const profileHistory = profiles.length > 0
+        ? profiles.slice(0, 5).map((p, i) => {
+            const date = p.created_at ? new Date(p.created_at).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' }) : '';
+            const summary = p.ai_summary ? (() => { try { const j = JSON.parse(p.ai_summary); return j.personality || j.relationship_stage || ''; } catch { return p.ai_summary.substring(0, 30); } })() : '';
+            return `<div style="font-size:.68rem;color:var(--text-muted);padding:3px 0;display:flex;align-items:center;gap:6px"><span style="width:5px;height:5px;border-radius:50%;background:var(--accent-light);flex-shrink:0"></span>${date} · ${escHtml(summary || '档案更新')}</div>`;
+        }).join('')
+        : '<div style="font-size:.68rem;color:var(--text-muted)">暂无历史记录</div>';
+    
+    panel.innerHTML = `
+        <h4 style="font-size:.82rem;margin-bottom:10px">${escHtml(g.name)} 的档案</h4>
+        <div class="field" style="margin-bottom:10px">
+            <div class="label">${stageEmoji[stage]||'❓'} 关系阶段</div>
+            <div class="value" style="margin-bottom:4px">${stageNames[stage]||'未知'}</div>
+            <div class="progress-bar-wrap"><div class="progress-bar-fill ${lvlClass}" style="width:${lvl}%"></div></div>
+            <div style="font-size:.65rem;color:var(--text-muted);margin-top:2px">好感度 ${lvl}/100</div>
+        </div>
+        <div class="field"><div class="label">性格</div><div class="value">${escHtml(g.personality||'分析中...')}</div></div>
+        <div class="field"><div class="label">回复速度</div><div class="value">${escHtml(g.reply_speed||'未知')}</div></div>
+        <div class="field"><div class="label">安全感</div><div class="value">${escHtml(g.security_level||'未知')}</div></div>
+        <div class="field"><div class="label">情绪稳定性</div><div class="value">${escHtml(g.emotional_stability||'未知')}</div></div>
+        <div class="field"><div class="label">喜欢的话题</div><div class="value">${g.favorite_topics?.join('、') || '未知'}</div></div>
+        <div class="field"><div class="label">最近聊天</div><div class="value">${g.last_chat_at ? new Date(g.last_chat_at).toLocaleString('zh-CN') : '暂无'}</div></div>
+        <div class="field" style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+            <div class="label">📋 档案历史</div>
+            <div class="value">${profileHistory}</div>
+        </div>
+        <button onclick="deleteGirl('${g.id}')" style="margin-top:10px;padding:5px 14px;border-radius:14px;border:1px solid rgba(239,68,68,.2);background:transparent;color:#fca5a5;font-size:.68rem;cursor:pointer;font-family:var(--font)">🗑 删除档案</button>
+    `;
+}
+
+async function deleteGirl(id) {
+    if (!confirm('确定删除该女生档案？此操作不可恢复。')) return;
+    try {
+        await LoveScope.api.del('/api/girls/' + id);
+        toast('档案已删除', 'success');
+        currentGirlId = null;
+        currentGirlData = null;
+        document.getElementById('profilePanel').classList.remove('visible');
+        loadGirls();
+    } catch (e) { toast('删除失败: ' + (e.data?.error || e.message), 'error'); }
+}
+
+// ============ Chat Parsing ============
+function isChatLog(text) {
+    const lines = text.split('\n').filter(l => l.trim());
+    if (lines.length < 2) return false;
+    const patt = /^(.+?)[：:]\s*(.+)/;
+    const matchCount = lines.filter(l => patt.test(l)).length;
+    return matchCount >= lines.length * 0.6 && matchCount >= 2;
+}
+function parseChatLog(text) {
+    const msgs = [];
+    const patt = /^(.+?)[：:]\s*(.+)/;
+    for (const l of text.split('\n').filter(l => l.trim())) {
+        const m = l.match(patt);
+        if (m) msgs.push({ sender: m[1].trim(), content: m[2].trim() });
+    }
+    return msgs;
+}
+function guessSpeakers(msgs) {
+    const senders = [...new Set(msgs.map(m => m.sender))];
+    if (senders.length <= 1) return { user: '我', partner: '对方' };
+    return { user: senders[0], partner: senders[1] };
+}
+
+// ============ Typing Effect ============
+function stopTyping() {
+    typingTimers.forEach(t => clearTimeout(t));
+    typingTimers = [];
+}
+
+function typeText(el, text, speed = 25) {
+    return new Promise(resolve => {
+        stopTyping();
+        el.classList.remove('typing-done');
+        el.innerHTML = '<span class="typing-text"></span><span class="typing-cursor"></span>';
+        const textSpan = el.querySelector('.typing-text');
+        let i = 0;
+
+        function type() {
+            if (i < text.length) {
+                textSpan.textContent += text.charAt(i);
+                i++;
+                const delay = (text.charAt(i-1) === '。' || text.charAt(i-1) === '！' || text.charAt(i-1) === '？' || text.charAt(i-1) === '\n') ? speed * 3 : speed;
+                const timer = setTimeout(type, delay);
+                typingTimers.push(timer);
+                scrollBottom();
+            } else {
+                el.classList.add('typing-done');
+                resolve();
+            }
+        }
+        type();
+    });
+}
+
+// ============ Thinking Stages ============
+let thinkingTimers = [];
+
+function stopThinking() {
+    thinkingTimers.forEach(t => clearTimeout(t));
+    thinkingTimers = [];
+}
+
+function showThinkingStages(container) {
+    stopThinking();
+    const stages = [
+        { id: 'ts-parse', label: '🔍 解析聊天内容...' },
+        { id: 'ts-speaker', label: '👥 识别双方身份与关系...' },
+        { id: 'ts-emotion', label: '💭 分析情绪与潜意识信号...' },
+        { id: 'ts-interest', label: '📊 评估兴趣度与吸引力...' },
+        { id: 'ts-strategy', label: '🎯 生成策略与建议...' }
+    ];
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'thinking-stages';
+    stages.forEach((s, i) => {
+        const div = document.createElement('div');
+        div.className = 'thinking-stage';
+        div.id = s.id;
+        div.innerHTML = `<span class="ts-dot"></span>${s.label}`;
+        wrapper.appendChild(div);
+    });
+    container.appendChild(wrapper);
+
+    // Animate stages sequentially with random-ish timing
+    const delays = [200, 700, 1400, 2200, 3200];
+    stages.forEach((s, i) => {
+        const t = setTimeout(() => {
+            const el = document.getElementById(s.id);
+            if (el) {
+                // Mark previous as done
+                if (i > 0) {
+                    const prev = document.getElementById(stages[i-1].id);
+                    if (prev) prev.className = 'thinking-stage done';
+                }
+                el.className = 'thinking-stage visible active';
+            }
+        }, delays[i]);
+        thinkingTimers.push(t);
+    });
+
+    // Mark all as done
+    const allDone = setTimeout(() => {
+        stages.forEach(s => {
+            const el = document.getElementById(s.id);
+            if (el) el.className = 'thinking-stage done';
+        });
+    }, 4200);
+    thinkingTimers.push(allDone);
+
+    return wrapper;
+}
+
+// ============ Render ============
+function addUserMsg(text, type, data) {
+    stopTyping();
+    const w = document.getElementById('welcome');
+    if (w) w.style.display = 'none';
+    const row = document.createElement('div');
+    row.className = 'msg-row user';
+    if (type === 'chat_preview' && data) {
+        const preview = document.createElement('div'); preview.className = 'chat-preview';
+        preview.innerHTML = `<div class="chat-preview-header">📋 聊天记录</div>` + data.map(m => `<div class="mini-msg"><div class="sender">${escHtml(m.sender)}</div><div class="content">${escHtml(m.content)}</div></div>`).join('');
+        row.appendChild(preview);
+    } else {
+        const bubble = document.createElement('div'); bubble.className = 'msg-bubble'; bubble.textContent = text;
+        row.appendChild(bubble);
+    }
+    chatInner.appendChild(row); scrollBottom();
+}
+
+function addSystemMsg(text) {
+    const row = document.createElement('div');
+    row.className = 'msg-row system';
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble system-msg';
+    bubble.textContent = text;
+    row.appendChild(bubble);
+    chatInner.appendChild(row);
+    scrollBottom();
+}
+
+function addAILoadingWithStages() {
+    stopTyping();
+    stopThinking();
+    const row = document.createElement('div');
+    row.className = 'msg-row system';
+    row.id = 'loadingRow';
+
+    const card = document.createElement('div');
+    card.className = 'ai-card loading-glow';
+    card.innerHTML = `
+        <div class="ai-card-header">🤖 LoveScope AI 分析中...</div>
+        <div class="ai-card-body" id="thinkingContainer">
+            <div class="loading-row">
+                <div class="loading-dots"><span></span><span></span><span></span></div>
+                <span class="loading-text">AI 思考中...</span>
+            </div>
+        </div>
+    `;
+    row.appendChild(card);
+    chatInner.appendChild(row);
+    scrollBottom();
+
+    // Start thinking stages after a small delay
+    setTimeout(() => {
+        const container = document.getElementById('thinkingContainer');
+        if (container) {
+            container.querySelector('.loading-row').style.display = 'none';
+            showThinkingStages(container);
+        }
+    }, 600);
+
+    return row;
+}
+
+function removeLoading() {
+    stopThinking();
+    const el = document.getElementById('loadingRow');
+    if (el) el.remove();
+}
+
+function scrollBottom() { requestAnimationFrame(() => { chatArea.scrollTop = chatArea.scrollHeight; }); }
+
+// ============ Settings ============
+function openSettings() {
+    const modal = document.getElementById('settingsModal');
+    modal.classList.add('open');
+    loadSettingsIntoModal();
+}
+
+function closeSettings() {
+    document.getElementById('settingsModal').classList.remove('open');
+}
+
+function loadSettingsIntoModal() {
+    const settings = LoveScope.getUserApiKey();
+    document.getElementById('settingsApiKey').value = settings.key || '';
+    document.getElementById('settingsApiBase').value = settings.base || '';
+    document.getElementById('settingsModel').value = settings.model || 'deepseek-chat';
+    
+    const status = document.getElementById('keyStatus');
+    if (settings.useCustom && settings.key) {
+        status.className = 'key-status custom';
+        status.innerHTML = '🔑 当前使用：<strong>自定义 API Key</strong>';
+        document.getElementById('clearKeyBtn').style.display = '';
+    } else {
+        status.className = 'key-status server';
+        status.innerHTML = '☁️ 当前使用：<strong>服务器默认 Key</strong>';
+        document.getElementById('clearKeyBtn').style.display = 'none';
+    }
+}
+
+async function saveSettings() {
+    const key = document.getElementById('settingsApiKey').value.trim();
+    const base = document.getElementById('settingsApiBase').value.trim();
+    const model = document.getElementById('settingsModel').value.trim();
+    
+    if (key) {
+        LoveScope.setUserApiKey(key, base, model);
+    } else {
+        LoveScope.clearUserApiKey();
+    }
+    
+    toast(key ? '✅ 自定义 API Key 已保存' : '✅ 已切换为服务器默认 Key', 'success');
+    closeSettings();
+}
+
+async function validateApiKey() {
+    const key = document.getElementById('settingsApiKey').value.trim();
+    const base = document.getElementById('settingsApiBase').value.trim();
+    
+    if (!key) {
+        toast('请先输入 API Key', 'error');
+        return;
+    }
+    
+    const btn = document.getElementById('validateKeyBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ 验证中...';
+    
+    try {
+        const resp = await fetch('/api/settings/validate-key', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${JSON.parse(localStorage.getItem('ls_session')||'{}').access_token||''}` },
+            body: JSON.stringify({ api_key: key, api_base: base || undefined })
+        });
+        const data = await resp.json();
+        if (data.valid) {
+            toast('✅ ' + (data.message || 'API Key 验证成功'), 'success');
+        } else {
+            toast('❌ ' + (data.error || '验证失败'), 'error');
+        }
+    } catch {
+        toast('验证请求失败，请检查网络', 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '🔍 验证 Key';
+    }
+}
+
+function clearApiKey() {
+    LoveScope.clearUserApiKey();
+    loadSettingsIntoModal();
+    toast('已清除自定义 Key，使用服务器默认', 'info');
+}
+
+// ============ AI ============
+async function callAI(messages) {
+    const userSettings = LoveScope.getUserApiKey();
+    const body = { messages, girl_id: currentGirlId };
+    
+    if (userSettings.useCustom && userSettings.key) {
+        body.user_api_key = userSettings.key;
+        if (userSettings.base) body.user_api_base = userSettings.base;
+        if (userSettings.model) body.model = userSettings.model;
+    }
+    
+    const resp = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    });
+    if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        if (resp.status === 429) throw new Error(err.error || '次数已用完或请求过于频繁');
+        throw new Error(err.error || `AI 服务错误 (${resp.status})`);
+    }
+    const data = await resp.json();
+    let content = data.choices[0].message.content.trim();
+    content = content.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+    return JSON.parse(content);
+}
+
+const SYSTEM_PROMPT = `你是一名顶级高情商社交与恋爱沟通导师。你融合了：自信自然的社交表达、高价值沟通框架、情绪张力与节奏控制、幽默感运用、推拉技巧、关系升级节奏、男女心理学、吸引力构建原理、社交边界感、长期关系经营。禁止低俗色情、禁止模板化土味情话。回复必须自然真实。保持轻松幽默，严禁舔狗行为。遇到舔狗行为要犀利指出。
+永远以JSON格式输出。`;
+
+function buildPrompt(messages, userName, partnerName) {
+    const chatText = messages.map(m => `${m.sender}：${m.content}`).join('\n');
+    let profileSection = '';
+    if (currentGirlData && currentGirlData.girl) {
+        const g = currentGirlData.girl;
+        profileSection = `\n\n[女生长期档案]\n名字：${g.name}\n性格：${g.personality||'未知'}\n回复速度：${g.reply_speed||'未知'}\n安全感：${g.security_level||'未知'}\n情绪稳定性：${g.emotional_stability||'未知'}\n喜欢的话题：${(g.favorite_topics||[]).join('、')}\n好感度：${g.attraction_level||50}/100\n关系阶段：${g.relationship_stage||'unknown'}\n\n请结合以上长期档案分析本段聊天。`;
+    }
+    return `${SYSTEM_PROMPT}${profileSection}\n\n请分析以下聊天记录。${userName}和${partnerName}在聊天。\n\n返回严格JSON：\n{"emotion":{"positive":0-100,"neutral":0-100,"negative":0-100,"summary":"对方情绪分析（50字内）","subconscious":"潜意识分析","testing":false,"losing_interest":false,"insecure":false,"emotional_volatile":false,"avoidant":false,"has_window":true},"interest":{"score":0-100,"label":"兴趣度","description":"具体信号分析（50字内）","trend":"rising|stable|falling"},"stage":{"stage":"crush|dating|relationship|deep|caution|danger","label":"含emoji标签","description":"阶段分析（50字内）","progress_pct":0-100},"attraction":{"change":"变化描述","risk":"none|low|medium|high"},"problems":[{"type":"错误类型","severity":"low|medium|high","desc":"描述"}],"reply":"高情商回复（40字内）","strategy":"当前最优策略","forbidden_actions":["禁止行为"],"nextSteps":["建议1","建议2","建议3"],"risk":{"level":"none|low|medium|high","warnings":["风险"]},"profile_updates":{"personality":"更新判断（如有）","attraction_level":0-100,"relationship_stage":"阶段","new_patterns":[],"new_risks":[]}}\n\n聊天记录：\n${chatText}`;
+}
+
+function buildFreeformPrompt(query) {
+    return `${SYSTEM_PROMPT}\n\n用户提问：${query}\n\n返回严格JSON：\n{"emotion":{"positive":0,"neutral":0,"negative":0,"summary":"回应概述"},"interest":{"score":0,"label":"","description":"如涉及具体关系则分析"},"stage":{"stage":"dating","label":"💡 情感建议","description":"核心建议"},"problems":[{"type":"建议","desc":"内容"}],"reply":"如果不涉及回复则写'请提供聊天记录'","strategy":"建议策略","nextSteps":["建议1","建议2"],"risk":{"level":"none","warnings":[]},"profile_updates":{}}`;
+}
+
+function detectPlatform(filename) {
+    const name = (filename || '').toLowerCase();
+    if (/wechat|微信|wx/i.test(name)) return '微信 (WeChat)';
+    if (/qq|企鹅/i.test(name)) return 'QQ';
+    if (/xhs|小红书|redbook|xiaohongshu/i.test(name)) return '小红书';
+    if (/tinder/i.test(name)) return 'Tinder';
+    if (/tantan|探探/i.test(name)) return '探探';
+    if (/momo|陌陌/i.test(name)) return '陌陌';
+    if (/soul/i.test(name)) return 'Soul';
+    if (/douyin|抖音|tiktok/i.test(name)) return '抖音';
+    return '未知平台';
+}
+
+function buildOCRPrompt(text, platform, filename) {
+    const platformHint = platform !== '未知平台'
+        ? `\n\n[平台识别] 此聊天截图来自：${platform}。请注意该平台的聊天界面布局特点。`
+        : '';
+    const fileNameHint = filename ? `\n[文件名] ${filename}` : '';
+    return `${SYSTEM_PROMPT}${platformHint}${fileNameHint}
+
+以下是从聊天截图中通过OCR识别出的文字。请先修正OCR识别错误（如"了"误识别为"丁"、"我"误识别为"找"等常见中文OCR错误），然后分析聊天内容。
+
+在JSON中额外添加以下字段：
+- "ocr_corrections": ["原文1 → 修正1", "原文2 → 修正2"] (列出你修正的OCR错误)
+- "platform": "${platform}" (识别的聊天平台)
+- "speakers_identified": {"user": "识别出的用户昵称", "partner": "识别出的对方昵称"}
+
+${text}
+
+返回严格JSON（包含上述额外字段，格式与聊天分析相同）。`;
+}
+
+function detectSpeakersFromOCR(ocrText) {
+    // Try to detect common WeChat/QQ sender patterns in OCR output
+    // OCR often produces lines like: "小明 2024-01-01 12:00 你好"
+    const lines = ocrText.split('\n').filter(l => l.trim());
+    const potentialNames = [];
+    
+    for (const line of lines) {
+        // Match patterns like "昵称:" or "昵称：" or standalone short names
+        const nameMatch = line.match(/^([\u4e00-\u9fa5a-zA-Z0-9_]{1,10})[:：]\s*/);
+        if (nameMatch) {
+            potentialNames.push(nameMatch[1]);
+        }
+        // Match WeChat style: "Name Message" (short name followed by space and longer text)
+        const wxMatch = line.match(/^([\u4e00-\u9fa5a-zA-Z0-9_]{1,8})\s{2,}(.+)/);
+        if (wxMatch && wxMatch[2].length > 2) {
+            potentialNames.push(wxMatch[1]);
+        }
+    }
+
+    const uniqueNames = [...new Set(potentialNames)].filter(n =>
+        !['微信', 'QQ', '消息', '聊天', '发送', '取消', '确定', '今天', '昨天', '上午', '下午', '备注', '添加', '对方'].includes(n)
+    );
+
+    if (uniqueNames.length >= 2) {
+        return { user: uniqueNames[0], partner: uniqueNames[1] };
+    } else if (uniqueNames.length === 1) {
+        return { user: '我', partner: uniqueNames[0] };
+    }
+    return { user: '用户', partner: '对方' };
+}
+
+// ============ Local fallback ============
+function localAnalysis(msgs, userName) {
+    const POS = ['喜欢','爱','开心','快乐','幸福','甜蜜','温柔','感动','想念','想起','好看','可爱','棒','厉害','谢谢','感恩','陪伴','温暖','美好','期待','约会','见面','抱抱','亲亲','想你了','等你','好呀','哈哈','嘻嘻','嘿嘿','记得','用心','真好','优秀','赞','太棒了','一起','陪你','想你','心动','珍惜','在乎'];
+    const NEG = ['烦','累','困','生气','讨厌','难过','伤心','失望','无聊','算了','随便','不想','别','不行','不好','糟糕','烦死了','不用了','不需要','没空','忙着','走开','无语','呵呵','冷漠','冷'];
+    const SIMP = ['求你了','求求','跪','舔','别不理我','不要走','回我','理我一下','在吗在吗','你在哪','怎么不回'];
+    let posC=0,negC=0,simp=0,partP=0,partN=0,partT=0;
+    for(const m of msgs){
+        for(const w of POS){if(m.content.includes(w))posC++}
+        for(const w of NEG){if(m.content.includes(w))negC++}
+        for(const w of SIMP){if(m.content.includes(w)){simp++;negC+=2}}
+        if(m.sender!==userName){for(const w of POS){if(m.content.includes(w))partP++}for(const w of NEG){if(m.content.includes(w))partN++}partT++}
+    }
+    const total=posC+negC||1;const posPct=Math.round(posC/total*100);const negPct=Math.round(negC/total*100);
+    const partnerPos=partT?Math.round(partP/Math.max(partP+partN,1)*100):50;
+    let stage='dating',stageLabel='💛 约会了解期',stageDesc='正在相互了解的阶段。';
+    if(simp>=3){stage='danger';stageLabel='🚨 危险信号';stageDesc='检测到舔狗行为。'}
+    else if(posPct>75){stage='deep';stageLabel='💞 深度亲密';stageDesc='关系亲密稳定。'}
+    else if(posPct>55){stage='relationship';stageLabel='💑 恋爱关系';stageDesc='已建立稳定恋爱关系。'}
+    else if(msgs.length<=4&&posPct>60){stage='crush';stageLabel='💘 暧昧期';stageDesc='充满好感信号。'}
+    else if(posPct<=35){stage='caution';stageLabel='⚠️ 需关注';stageDesc='存在距离感。'}
+    const problems=[];if(simp>=3)problems.push({type:'舔狗行为',severity:'high',desc:'过度讨好降低吸引力'});
+    const uMsgs=msgs.filter(m=>m.sender===userName);const pMsgs=msgs.filter(m=>m.sender!==userName);
+    if(uMsgs.length>pMsgs.length*1.5)problems.push({type:'需求感过强',severity:'medium',desc:'消息频率高于对方'});
+    if(negPct>25)problems.push({type:'负面氛围',severity:'medium',desc:'负面情绪词汇较多'});
+    if(!problems.length)problems.push({type:'整体良好',severity:'low',desc:'本次聊天整体表现不错'});
+    const replies={crush:'和你聊天总是让我心情很好 ☺️',dating:'和你在一起的每一刻都很珍惜～',relationship:'有你真好 💗',deep:'每一天都是最好的时光 💞',caution:'我一直很在乎你的感受',danger:'最好的回应有时是不回应'};
+    const riskW=simp>=3?['⚠️ 严重舔狗行为，需立即停止']:negPct>30?['负面情绪占比偏高']:[];
+    return {emotion:{positive:posPct,neutral:Math.max(0,100-posPct-negPct),negative:negPct,summary:posPct>60?'整体氛围积极':posPct>35?'氛围中性':'存在负面情绪',subconscious:'本地分析无法判断潜意识'},interest:{score:partnerPos,label:partnerPos>=70?'高':partnerPos>=40?'中':'低',description:partnerPos>=70?'回应积极':partnerPos>=40?'有一定回应':'回应冷淡',trend:'stable'},stage:{stage,label:stageLabel,description:stageDesc,progress_pct:posPct},attraction:{change:'无明显变化',risk:riskW.length?'medium':'low'},problems,reply:replies[stage]||replies['dating'],strategy:simp>=3?'停止追逐，提升自身价值':'保持自然温暖的沟通',nextSteps:['建议1','建议2','建议3'],risk:{level:riskW.length?'medium':'low',warnings:riskW.length?riskW:['✅ 暂未检测到明显风险']},profile_updates:{}};
+}
+
+// ============ Render AI Result (with typing effect) ============
+async function renderResult(r) {
+    const { emotion, interest, stage, attraction, problems, reply, strategy, forbidden_actions, nextSteps, risk } = r;
+    const intScore = interest?.score || 0;
+    const intClass = intScore >= 70 ? 'high' : intScore >= 40 ? 'mid' : intScore >= 20 ? 'low' : 'cold';
+    const st = stage || {};
+
+    // Build the card structure first
+    const row = document.createElement('div');
+    row.className = 'msg-row system';
+    const card = document.createElement('div');
+    card.className = 'ai-card';
+    card.innerHTML = `<div class="ai-card-header">🤖 LoveScope AI 分析报告</div><div class="ai-card-body" id="resultBody"></div>`;
+    row.appendChild(card);
+    chatInner.appendChild(row);
+
+    const body = card.querySelector('#resultBody');
+
+    // Emotion section
+    const emoDiv = document.createElement('div');
+    emoDiv.className = 'ai-section';
+    emoDiv.innerHTML = `<div class="ai-section-label"><span class="dot" style="background:#ec4899"></span>情绪分析</div><div class="ai-section-content typing-container" id="typing-emotion"></div>`;
+    body.appendChild(emoDiv);
+    await typeText(document.getElementById('typing-emotion'), emotion?.summary || '');
+
+    // Psychological flags
+    if (emotion) {
+        const flags = [];
+        if (emotion.testing) flags.push('正在测试你');
+        if (emotion.losing_interest) flags.push('兴趣减退');
+        if (emotion.insecure) flags.push('缺乏安全感');
+        if (emotion.emotional_volatile) flags.push('情绪不稳定');
+        if (emotion.avoidant) flags.push('回避型人格');
+        if (emotion.has_window) flags.push('存在窗口期');
+        if (flags.length) {
+            const flagDiv = document.createElement('div');
+            flagDiv.className = 'ai-section';
+            flagDiv.innerHTML = `<div class="ai-section-content" id="typing-flags"></div>`;
+            body.appendChild(flagDiv);
+            await typeText(document.getElementById('typing-flags'), flags.map(f => f).join(' · '));
+            // Replace with actual badges
+            const flagsEl = document.getElementById('typing-flags');
+            flagsEl.innerHTML = flags.map(f => `<span class="warning-tag">${f}</span>`).join(' ');
+        }
+        if (emotion.subconscious) {
+            const subDiv = document.createElement('div');
+            subDiv.className = 'ai-section';
+            subDiv.innerHTML = `<div class="ai-section-content" style="font-size:.76rem;color:var(--text-muted)" id="typing-sub"></div>`;
+            body.appendChild(subDiv);
+            await typeText(document.getElementById('typing-sub'), '🔍 ' + emotion.subconscious);
+        }
+    }
+
+    // Interest
+    const intDiv = document.createElement('div');
+    intDiv.className = 'ai-section';
+    intDiv.innerHTML = `<div class="ai-section-label"><span class="dot" style="background:#a78bfa"></span>兴趣度</div><div class="ai-section-content" id="typing-interest"></div>`;
+    body.appendChild(intDiv);
+    const intEl = document.getElementById('typing-interest');
+    const trendHtml = interest?.trend ? ` <span style="font-size:.73rem;color:var(--text-muted)">趋势：${interest.trend}</span>` : '';
+    intEl.innerHTML = `<span class="score-badge ${intClass}">${intScore}/100 — ${escHtml(interest?.label||'')}</span>${trendHtml}<br><span style="font-size:.76rem;color:var(--text-muted)">${escHtml(interest?.description||'')}</span>`;
+
+    // Stage
+    const stageDiv = document.createElement('div');
+    stageDiv.className = 'ai-section';
+    stageDiv.innerHTML = `<div class="ai-section-label"><span class="dot" style="background:#3b82f6"></span>关系阶段</div><div class="ai-section-content" id="typing-stage"></div>`;
+    body.appendChild(stageDiv);
+    const stageEl = document.getElementById('typing-stage');
+    const progHtml = st.progress_pct ? ` <span style="font-size:.73rem;color:var(--text-muted)">进度 ${st.progress_pct}%</span>` : '';
+    stageEl.innerHTML = `<span class="stage-badge ${st.stage||'dating'}">${escHtml(st.label||'')}</span>${progHtml}<br><span style="font-size:.76rem;color:var(--text-muted)">${escHtml(st.description||'')}</span>`;
+
+    // Strategy
+    if (strategy) {
+        const stratDiv = document.createElement('div');
+        stratDiv.className = 'ai-section';
+        stratDiv.innerHTML = `<div class="ai-section-label"><span class="dot" style="background:#10b981"></span>当前最优策略</div><div class="ai-section-content typing-container" id="typing-strategy"></div>`;
+        body.appendChild(stratDiv);
+        await typeText(document.getElementById('typing-strategy'), strategy);
+    }
+
+    // Attraction
+    if (attraction?.change) {
+        const attrDiv = document.createElement('div');
+        attrDiv.className = 'ai-section';
+        attrDiv.innerHTML = `<div class="ai-section-label"><span class="dot" style="background:#f59e0b"></span>吸引力变化</div><div class="ai-section-content" id="typing-attraction"></div>`;
+        body.appendChild(attrDiv);
+        document.getElementById('typing-attraction').innerHTML = `${escHtml(attraction.change)} — 风险：${escHtml(attraction.risk||'未知')}`;
+    }
+
+    // Problems
+    const probDiv = document.createElement('div');
+    probDiv.className = 'ai-section';
+    probDiv.innerHTML = `<div class="ai-section-label"><span class="dot" style="background:#ef4444"></span>潜在问题</div><div class="ai-section-content" id="typing-problems"></div>`;
+    body.appendChild(probDiv);
+    document.getElementById('typing-problems').innerHTML = (problems||[]).map(p=>`▸ ${escHtml(p.desc||p)}`).join('<br>')||'✅ 无明显问题';
+
+    // Forbidden actions
+    if (forbidden_actions?.length) {
+        const forbidDiv = document.createElement('div');
+        forbidDiv.className = 'ai-section';
+        forbidDiv.innerHTML = `<div class="ai-section-label"><span class="dot" style="background:#ef4444"></span>禁止踩雷</div><div class="ai-section-content" id="typing-forbid"></div>`;
+        body.appendChild(forbidDiv);
+        document.getElementById('typing-forbid').innerHTML = forbidden_actions.map(a=>`🚫 ${escHtml(a)}`).join('<br>');
+    }
+
+    // Reply
+    const replyDiv = document.createElement('div');
+    replyDiv.className = 'ai-section';
+    replyDiv.innerHTML = `<div class="ai-section-label"><span class="dot" style="background:#f59e0b"></span>推荐回复</div><div class="ai-section-content"><div class="reply-box typing-container" id="typing-reply"></div></div>`;
+    body.appendChild(replyDiv);
+    await typeText(document.getElementById('typing-reply'), reply || '请提供聊天记录获取个性化回复');
+
+    // Next steps
+    const stepsDiv = document.createElement('div');
+    stepsDiv.className = 'ai-section';
+    stepsDiv.innerHTML = `<div class="ai-section-label"><span class="dot" style="background:#10b981"></span>下一步建议</div><div class="ai-section-content" id="typing-steps"></div>`;
+    body.appendChild(stepsDiv);
+    document.getElementById('typing-steps').innerHTML = (nextSteps||[]).map(s=>`▸ ${escHtml(s)}`).join('<br>');
+
+    // Risk
+    const rw = risk?.warnings || [];
+    if (rw.length && rw[0] !== '✅ 暂未检测到明显风险') {
+        const riskDiv = document.createElement('div');
+        riskDiv.className = 'ai-section';
+        riskDiv.innerHTML = `<div class="ai-section-content"><div class="danger-banner">⚠️ ${rw.map(w=>escHtml(w)).join('<br>')}</div></div>`;
+        body.appendChild(riskDiv);
+    }
+
+    // Remove loading glow
+    card.classList.remove('loading-glow');
+
+    scrollBottom();
+}
+
+// ============ Send ============
+async function sendMessage() {
+    const text = textInput.value.trim();
+    const hasImage = !!pendingImage;
+    if (!text && !hasImage) return;
+    const w = document.getElementById('welcome'); if (w) w.style.display = 'none';
+
+    // Disable send during processing
+    sendBtn.disabled = true;
+
+    if (hasImage) {
+        const platform = detectPlatform(pendingImage.name);
+        let userMsg = text || '📷 分析截图';
+        if (platform !== '未知平台') userMsg += ` (${platform})`;
+        addUserMsg(userMsg, 'text');
+        addAILoadingWithStages();
+
+        // Progress callback for OCR stages
+        const progressEl = document.getElementById('ts-parse');
+        const logProgress = (pct, msg) => {
+            if (progressEl && progressEl.classList.contains('visible')) {
+                progressEl.textContent = `🔍 ${msg} (${pct}%)`;
+            }
+        };
+
+        try {
+            toast('🔍 正在 OCR 识别...', 'info');
+            logProgress(0, 'OCR 识别');
+            const ocrResult = await Tesseract.recognize(pendingImage, 'chi_sim+eng', {
+                logger: m => {
+                    if (m.status === 'recognizing text') logProgress(Math.round(m.progress * 100), 'OCR 识别中');
+                }
+            });
+            const ocrText = ocrResult.data.text.trim();
+            if (!ocrText || ocrText.length < 3) { removeLoading(); toast('OCR 未能识别到文字', 'error'); cleanupImage(); sendBtn.disabled = false; return; }
+            logProgress(100, 'OCR 完成');
+
+            // Show OCR preview
+            removeLoading();
+            addUserMsg(`📷 识别内容：\n${ocrText.substring(0,250)}${ocrText.length>250?'...':''}`, 'text');
+            addAILoadingWithStages();
+
+            let result;
+            try {
+                result = await callAI([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: buildOCRPrompt(ocrText, platform, pendingImage.name) }]);
+            } catch {
+                removeLoading();
+                const fallbackSpeakers = detectSpeakersFromOCR(ocrText);
+                const msgs = parseChatLog(ocrText);
+                if (msgs.length >= 2) {
+                    toast('AI 分析失败，使用本地分析', 'info');
+                    result = localAnalysis(msgs, fallbackSpeakers.user);
+                    addAILoadingWithStages();
+                } else {
+                    toast('无法解析聊天记录，请确认截图包含完整对话', 'error');
+                    cleanupImage();
+                    sendBtn.disabled = false;
+                    return;
+                }
+            }
+            removeLoading();
+
+            // Show OCR corrections if AI provided them
+            if (result.ocr_corrections && result.ocr_corrections.length > 0) {
+                addSystemMsg(`📝 OCR 修正：${result.ocr_corrections.slice(0, 5).join('；')}${result.ocr_corrections.length > 5 ? '等' : ''}`);
+            }
+
+            await renderResult(result);
+        } catch { removeLoading(); toast('截图处理失败，请重试', 'error'); }
+        cleanupImage();
+    } else {
+        const isChat = isChatLog(text);
+        const msgs = isChat ? parseChatLog(text) : [];
+        const speakers = isChat ? guessSpeakers(msgs) : { user: '用户', partner: '对方' };
+        if (isChat) addUserMsg(text, 'chat_preview', msgs);
+        else addUserMsg(text, 'text');
+        addAILoadingWithStages();
+        try {
+            let result;
+            try {
+                const prompt = isChat ? buildPrompt(msgs, speakers.user, speakers.partner) : buildFreeformPrompt(text);
+                result = await callAI([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: prompt }]);
+                // Update girl profile if present
+                if (currentGirlId && result.profile_updates && Object.keys(result.profile_updates).length) {
+                    try { await LoveScope.api.put('/api/girls/' + currentGirlId, result.profile_updates); loadGirls(); if (currentGirlData) selectGirl(currentGirlId); }
+                    catch {}
+                }
+            } catch {
+                removeLoading();
+                if (isChat) { toast('AI失败，使用本地分析', 'info'); result = localAnalysis(msgs, speakers.user); }
+                else { toast('分析失败，请稍后重试', 'error'); sendBtn.disabled = false; return; }
+            }
+            removeLoading(); await renderResult(result);
+        } catch { removeLoading(); toast('分析失败', 'error'); }
+    }
+    textInput.value = ''; sendBtn.disabled = true; autoResize(textInput);
+    loadUsage();
+}
+
+function cleanupImage() { pendingImage = null; document.getElementById('imagePreviewArea').style.display = 'none'; document.getElementById('imagePreviewArea').innerHTML = ''; }
+
+// ============ Image ============
+function handleImage(e) {
+    const file = e.target.files[0]; if (!file) return;
+    if (!file.type.startsWith('image/')) { toast('请选择图片', 'error'); return; }
+    if (file.size > 10*1024*1024) { toast('图片不能超过10MB', 'error'); return; }
+    pendingImage = file; sendBtn.disabled = false;
+    const reader = new FileReader();
+    reader.onload = ev => {
+        const area = document.getElementById('imagePreviewArea'); area.style.display = 'block';
+        area.innerHTML = `<div class="img-preview-wrap"><img src="${ev.target.result}" class="img-preview" onclick="document.getElementById('imageInput').click()"><div class="img-remove" onclick="cleanupImage()">✕</div></div><div style="font-size:.68rem;color:var(--text-muted);margin-top:4px">📷 ${file.name}</div>`;
+    };
+    reader.readAsDataURL(file); e.target.value = '';
+}
+
+// ============ Quick actions ============
+function quickAsk(text) { textInput.value = text; textInput.focus(); sendBtn.disabled = false; autoResize(textInput); }
+function pasteDemo() {
+    textInput.value = `小明：今天工作好累啊 😮‍💨\n小红：辛苦啦～要不要晚上一起吃点好的？\n小明：好呀，你想吃什么？\n小红：都可以呀，你选就好\n小明：那我带你去上次你说想吃的那家日料吧\n小红：你还记得呀！好感动 🥺\n小明：当然记得，你说的话我都放在心上\n小红：那几点见面呀？\n小明：七点吧，我去接你\n小红：好滴，等你哦 💕`;
+    textInput.focus(); sendBtn.disabled = false; autoResize(textInput); toast('已加载示例聊天', 'success');
+}
+
+// ============ Navigation ============
+function goPro() { window.location.href = '/pro.html'; }
+function goUserCenter() { window.location.href = '/user-center.html'; }
+
+// ============ Helpers ============
+function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }
+function handleKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
+function escHtml(s) { return (s || '').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"'); }
+function toast(msg, type) {
+    const t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast ' + type + ' show';
+    clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// Click outside modal to close
+document.getElementById('settingsModal').addEventListener('click', function(e) {
+    if (e.target === this) closeSettings();
+});
+</script>
+</body>
+</html>

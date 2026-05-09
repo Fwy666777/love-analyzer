@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+    <title>LoveScope AI — 登录</title>
+    <style>
+        :root {
+            --bg: #08090d; --bg-card: #101118; --bg-input: #151720;
+            --border: rgba(255,255,255,0.06); --border-light: rgba(255,255,255,0.1);
+            --text: #e8e8f0; --text-secondary: #9898b0; --text-muted: #545468;
+            --accent: #7c5cfc; --accent-light: #a78bfa; --pink: #ec4899;
+            --red: #ef4444; --green: #10b981;
+            --radius: 14px; --radius-lg: 20px;
+            --font: 'Inter','PingFang SC','MiSans','HarmonyOS Sans','Microsoft YaHei',sans-serif;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        html,body{height:100%}
+        body{
+            background:var(--bg);color:var(--text);font-family:var(--font);
+            font-size:15px;line-height:1.6;display:flex;align-items:center;justify-content:center;
+            -webkit-font-smoothing:antialiased;overflow-y:auto;
+            background-image:radial-gradient(ellipse at 50% 30%, rgba(124,92,252,.08) 0%, transparent 60%),
+                             radial-gradient(ellipse at 80% 80%, rgba(236,72,153,.05) 0%, transparent 50%);
+        }
+        .container{width:100%;max-width:400px;padding:24px 20px}
+        .card{
+            background:var(--bg-card);border:1px solid var(--border);
+            border-radius:var(--radius-lg);padding:32px 24px;
+            animation:fadeIn .5s ease;
+        }
+        @keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+        .logo-area{text-align:center;margin-bottom:24px}
+        .logo{
+            width:56px;height:56px;margin:0 auto 12px;border-radius:16px;
+            background:linear-gradient(135deg,#7c5cfc,#ec4899);
+            display:flex;align-items:center;justify-content:center;font-size:28px;
+            box-shadow:0 8px 32px rgba(124,92,252,.3);
+        }
+        .logo-area h1{font-size:1.15rem;font-weight:700;letter-spacing:-.3px}
+        .logo-area h1 span{background:linear-gradient(135deg,#e0e0f8,#a78bfa,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+        .logo-area p{font-size:.75rem;color:var(--text-muted)}
+
+        .tabs{display:flex;gap:0;margin-bottom:20px;border-bottom:1px solid var(--border)}
+        .tab-btn{
+            flex:1;padding:10px;text-align:center;font-size:.82rem;font-weight:500;
+            color:var(--text-muted);background:none;border:none;cursor:pointer;
+            font-family:var(--font);border-bottom:2px solid transparent;transition:all .25s;
+        }
+        .tab-btn.active{color:var(--accent-light);border-bottom-color:var(--accent)}
+
+        .form-group{margin-bottom:16px}
+        .form-group label{display:block;font-size:.73rem;color:var(--text-muted);margin-bottom:6px;letter-spacing:.5px}
+        .form-group input{
+            width:100%;padding:11px 14px;border-radius:var(--radius);border:1px solid var(--border);
+            background:var(--bg-input);color:var(--text);font-family:var(--font);font-size:.88rem;
+            outline:none;transition:border-color .2s;
+        }
+        .form-group input:focus{border-color:rgba(124,92,252,.4);box-shadow:0 0 0 3px rgba(124,92,252,.06)}
+        .form-group input::placeholder{color:var(--text-muted)}
+
+        .btn{
+            width:100%;padding:12px;border-radius:var(--radius);border:none;font-size:.9rem;
+            font-weight:600;font-family:var(--font);cursor:pointer;transition:all .2s;
+        }
+        .btn-primary{
+            background:linear-gradient(135deg,#7c5cfc,#a78bfa);color:#fff;
+            box-shadow:0 4px 20px rgba(124,92,252,.3);
+        }
+        .btn-primary:hover,.btn-primary:active{transform:translateY(-1px);box-shadow:0 6px 28px rgba(124,92,252,.4)}
+        .btn-primary:disabled{opacity:.4;transform:none;box-shadow:none;cursor:default}
+
+        .error-msg{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.15);border-radius:10px;padding:10px 14px;font-size:.78rem;color:#fca5a5;margin-bottom:14px;display:none}
+        .error-msg.show{display:block}
+        .success-msg{background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.15);border-radius:10px;padding:10px 14px;font-size:.78rem;color:#6ee7b7;margin-bottom:14px;display:none}
+        .success-msg.show{display:block}
+
+        .footer-text{text-align:center;margin-top:20px;font-size:.73rem;color:var(--text-muted)}
+        .footer-text a{color:var(--accent-light);text-decoration:none}
+        .divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--text-muted);font-size:.7rem}
+        .divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border)}
+        .social-btns{display:flex;gap:10px;justify-content:center}
+        .social-btn{
+            flex:1;padding:10px;border-radius:var(--radius);border:1px solid var(--border);
+            background:rgba(255,255,255,.02);color:var(--text-secondary);font-size:.75rem;
+            font-family:var(--font);cursor:pointer;text-align:center;opacity:.5;pointer-events:none;
+            transition:all .2s;
+        }
+        .social-btn .soon{font-size:.6rem;color:var(--text-muted);display:block}
+
+        .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
+        @keyframes spin{to{transform:rotate(360deg)}}
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <div class="logo-area">
+            <div class="logo">💜</div>
+            <h1><span>LoveScope AI</span></h1>
+            <p>AI 恋爱聊天分析引擎</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="login" onclick="switchTab('login')">登录</button>
+            <button class="tab-btn" data-tab="register" onclick="switchTab('register')">注册</button>
+        </div>
+
+        <div class="error-msg" id="errorMsg"></div>
+        <div class="success-msg" id="successMsg"></div>
+
+        <!-- 登录表单 -->
+        <form id="loginForm" onsubmit="handleLogin(event)">
+            <div class="form-group">
+                <label>邮箱地址</label>
+                <input type="email" id="loginEmail" placeholder="your@email.com" required autocomplete="email">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" id="loginPassword" placeholder="请输入密码" required autocomplete="current-password" minlength="6">
+            </div>
+            <button type="submit" class="btn btn-primary" id="loginBtn">登 录</button>
+        </form>
+
+        <!-- 注册表单 -->
+        <form id="registerForm" style="display:none" onsubmit="handleRegister(event)">
+            <div class="form-group">
+                <label>邮箱地址</label>
+                <input type="email" id="regEmail" placeholder="your@email.com" required autocomplete="email">
+            </div>
+            <div class="form-group">
+                <label>用户名</label>
+                <input type="text" id="regUsername" placeholder="给自己取个名字" required>
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" id="regPassword" placeholder="至少6位密码" required autocomplete="new-password" minlength="6">
+            </div>
+            <button type="submit" class="btn btn-primary" id="regBtn">注 册</button>
+        </form>
+
+        <div class="divider">社交登录（即将开放）</div>
+        <div class="social-btns">
+            <div class="social-btn">微信<span class="soon">即将开放</span></div>
+            <div class="social-btn">Google<span class="soon">即将开放</span></div>
+            <div class="social-btn">手机<span class="soon">即将开放</span></div>
+        </div>
+    </div>
+    <div class="footer-text">
+        继续即表示同意 <a href="#">服务条款</a> 和 <a href="#">隐私政策</a>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/js/lovescope.js"></script>
+<script>
+let currentTab = 'login';
+
+function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+    document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+    hideError(); hideSuccess();
+}
+
+function showError(msg) { const e = document.getElementById('errorMsg'); e.textContent = msg; e.classList.add('show'); hideSuccess(); }
+function hideError() { document.getElementById('errorMsg').classList.remove('show'); }
+function showSuccess(msg) { const e = document.getElementById('successMsg'); e.textContent = msg; e.classList.add('show'); hideError(); }
+function hideSuccess() { document.getElementById('successMsg').classList.remove('show'); }
+
+function setLoading(btn, loading) {
+    if (loading) {
+        btn.disabled = true;
+        btn.dataset.origText = btn.textContent;
+        btn.innerHTML = '<span class="spinner"></span>处理中...';
+    } else {
+        btn.disabled = false;
+        btn.textContent = btn.dataset.origText || btn.textContent;
+    }
+}
+
+async function handleLogin(e) {
+    e.preventDefault();
+    hideError();
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    if (!email || !password) return showError('请填写邮箱和密码');
+
+    const btn = document.getElementById('loginBtn');
+    setLoading(btn, true);
+    try {
+        const result = await LoveScope.api.post('/api/auth/login', { email, password });
+        // 保存 session
+        localStorage.setItem('ls_session', JSON.stringify(result.session));
+        localStorage.setItem('ls_user', JSON.stringify(result.user));
+        LoveScope.currentUser = result.user;
+        showSuccess('登录成功，正在跳转...');
+        setTimeout(() => { window.location.href = '/app.html'; }, 800);
+    } catch (err) {
+        showError(err.data?.error || err.message || '登录失败');
+    } finally {
+        setLoading(btn, false);
+    }
+}
+
+async function handleRegister(e) {
+    e.preventDefault();
+    hideError();
+    const email = document.getElementById('regEmail').value.trim();
+    const username = document.getElementById('regUsername').value.trim();
+    const password = document.getElementById('regPassword').value;
+    if (!email || !password) return showError('请填写邮箱和密码');
+    if (!username) return showError('请输入用户名');
+    if (password.length < 6) return showError('密码至少6位');
+
+    const btn = document.getElementById('regBtn');
+    setLoading(btn, true);
+    try {
+        const result = await LoveScope.api.post('/api/auth/register', { email, password, username });
+        localStorage.setItem('ls_session', JSON.stringify(result.session));
+        localStorage.setItem('ls_user', JSON.stringify(result.user));
+        LoveScope.currentUser = result.user;
+        showSuccess('注册成功，正在跳转...');
+        setTimeout(() => { window.location.href = '/app.html'; }, 800);
+    } catch (err) {
+        showError(err.data?.error || err.message || '注册失败');
+    } finally {
+        setLoading(btn, false);
+    }
+}
+
+// 检查是否已登录
+(async function init() {
+    await LoveScope.restoreSession();
+    if (LoveScope.isLoggedIn()) {
+        window.location.href = '/app.html';
+    }
+})();
+</script>
+</body>
+</html>

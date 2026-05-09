@@ -1,0 +1,32 @@
+{
+  "version": 2,
+  "functions": {
+    "api/chat.js": { "memory": 512, "maxDuration": 30 },
+    "api/auth.js": { "memory": 256, "maxDuration": 15 },
+    "api/usage.js": { "memory": 256, "maxDuration": 10 },
+    "api/girls.js": { "memory": 256, "maxDuration": 15 },
+    "api/history.js": { "memory": 256, "maxDuration": 10 },
+    "api/membership.js": { "memory": 256, "maxDuration": 10 },
+    "api/settings.js": { "memory": 256, "maxDuration": 15 }
+  },
+  "routes": [
+    { "src": "/api/settings/(.*)", "dest": "/api/settings.js" },
+    { "src": "/api/settings", "dest": "/api/settings.js" },
+    { "src": "/api/chat", "dest": "/api/chat.js" },
+    { "src": "/api/auth/(.*)", "dest": "/api/auth.js" },
+    { "src": "/api/auth", "dest": "/api/auth.js" },
+    { "src": "/api/usage", "dest": "/api/usage.js" },
+    { "src": "/api/girls/(.*)", "dest": "/api/girls.js" },
+    { "src": "/api/girls", "dest": "/api/girls.js" },
+    { "src": "/api/history", "dest": "/api/history.js" },
+    { "src": "/api/membership/(.*)", "dest": "/api/membership.js" },
+    { "src": "/api/membership", "dest": "/api/membership.js" },
+    { "src": "/js/(.*)", "dest": "/js/$1" },
+    { "src": "/css/(.*)", "dest": "/css/$1" },
+    { "src": "/auth.html", "dest": "/auth.html" },
+    { "src": "/app.html", "dest": "/app.html" },
+    { "src": "/pro.html", "dest": "/pro.html" },
+    { "src": "/user-center.html", "dest": "/user-center.html" },
+    { "src": "/(.*)", "dest": "/index.html" }
+  ]
+}

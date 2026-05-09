@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
+    <title>LoveScope AI — AI 恋爱聊天分析引擎</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/js/lovescope.js"></script>
+    <style>
+        :root {
+            --bg: #08090d; --text: #e8e8f0; --text-secondary: #9898b0;
+            --accent: #7c5cfc; --accent-light: #a78bfa; --pink: #ec4899;
+            --font: 'Inter','PingFang SC','MiSans','HarmonyOS Sans','Microsoft YaHei',sans-serif;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{
+            height:100vh;background:var(--bg);color:var(--text);
+            font-family:var(--font);display:flex;align-items:center;justify-content:center;
+            -webkit-font-smoothing:antialiased;
+        }
+        .loading{
+            text-align:center;animation:fadeIn .5s ease;
+        }
+        @keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+        .loading .icon{
+            width:72px;height:72px;margin:0 auto 20px;border-radius:20px;
+            background:linear-gradient(135deg,#7c5cfc,#ec4899);
+            display:flex;align-items:center;justify-content:center;font-size:36px;
+            box-shadow:0 16px 48px rgba(124,92,252,.3);
+            animation:pulse 2s ease infinite;
+        }
+        @keyframes pulse{0%,100%{box-shadow:0 16px 48px rgba(124,92,252,.3)}50%{box-shadow:0 24px 64px rgba(124,92,252,.5)}}
+        .loading h1{font-size:1.3rem;font-weight:700;margin-bottom:6px}
+        .loading h1 span{background:linear-gradient(135deg,#e0e0f8,#a78bfa,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+        .loading p{font-size:.8rem;color:var(--text-secondary);margin-bottom:20px}
+        .dots{display:flex;gap:5px;justify-content:center}
+        .dots span{width:6px;height:6px;border-radius:50%;background:var(--accent-light);animation:dotBounce 1.3s ease infinite}
+        .dots span:nth-child(2){animation-delay:.2s}
+        .dots span:nth-child(3){animation-delay:.4s}
+        @keyframes dotBounce{0%,80%,100%{transform:scale(.5);opacity:.3}40%{transform:scale(1);opacity:1}}
+        .error-msg{display:none;margin-top:16px;font-size:.78rem;color:#fca5a5}
+        .goto-btn{
+            display:none;margin-top:16px;padding:10px 28px;border-radius:24px;
+            background:linear-gradient(135deg,#7c5cfc,#a78bfa);color:#fff;border:none;
+            font-size:.82rem;font-weight:600;cursor:pointer;font-family:var(--font);
+            box-shadow:0 4px 20px rgba(124,92,252,.3);transition:transform .2s;
+        }
+        .goto-btn:active{transform:scale(.95)}
+        .goto-btn.alt{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);box-shadow:none;color:var(--text-secondary);margin-left:8px}
+    </style>
+</head>
+<body>
+<div class="loading">
+    <div class="icon">💜</div>
+    <h1><span>LoveScope AI</span></h1>
+    <p id="statusText">正在验证登录状态...</p>
+    <div class="dots" id="loadingDots"><span></span><span></span><span></span></div>
+    <p class="error-msg" id="errorMsg"></p>
+    <button class="goto-btn" id="gotoApp" onclick="window.location.href='/app.html'">进入应用 →</button>
+    <button class="goto-btn alt" id="gotoAuth" onclick="window.location.href='/auth.html'">前往登录</button>
+</div>
+
+<script>
+(async function() {
+    const statusText = document.getElementById('statusText');
+    const loadingDots = document.getElementById('loadingDots');
+    const errorMsg = document.getElementById('errorMsg');
+    const gotoApp = document.getElementById('gotoApp');
+    const gotoAuth = document.getElementById('gotoAuth');
+
+    // Wait for LoveScope namespace to be ready
+    await new Promise(r => setTimeout(r, 300));
+
+    if (!window.LoveScope || !window.LoveScope.supabase) {
+        // Supabase not initialized — show manual navigation
+        statusText.textContent = '服务正在启动中...';
+        loadingDots.style.display = 'none';
+        errorMsg.style.display = 'block';
+        errorMsg.textContent = '如需直接访问请点击下方按钮';
+        gotoApp.style.display = 'inline-block';
+        gotoAuth.style.display = 'inline-block';
+        return;
+    }
+
+    try {
+        const user = await window.LoveScope.restoreSession();
+        loadingDots.style.display = 'none';
+
+        if (user) {
+            statusText.textContent = '登录成功，正在跳转...';
+            setTimeout(() => { window.location.href = '/app.html'; }, 400);
+        } else {
+            statusText.textContent = '欢迎回来，请先登录';
+            gotoAuth.style.display = 'inline-block';
+            // Also try to redirect quickly
+            setTimeout(() => { window.location.href = '/auth.html'; }, 1500);
+        }
+    } catch (e) {
+        console.warn('Session check failed:', e.message);
+        loadingDots.style.display = 'none';
+        statusText.textContent = '连接服务器中...';
+        errorMsg.style.display = 'block';
+        errorMsg.textContent = '自动检测超时，请手动选择';
+        gotoApp.style.display = 'inline-block';
+        gotoAuth.style.display = 'inline-block';
+    }
+})();
+</script>
+</body>
+</html>
